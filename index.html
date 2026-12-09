@@ -379,14 +379,14 @@ function gradeGame(g,d){
   if(bb){const fh=g.h.score,fa=g.a.score,ft=fh+fa;
     const res=bb.k==='spread'?(()=>{const x=(fh-fa+bb.line)*(bb.side==='h'?1:-1);return x>0?'W':x<0?'L':'P'})():bb.k==='total'?(ft===bb.line?'P':(ft>bb.line)===(bb.side==='o')?'W':'L'):bb.k==='ml'?(((fh>fa)===(bb.side==='h'))?'W':'L'):(()=>{const act=bb.k==='1h'?a1:a2;return act===bb.line?'P':(act>bb.line)===(bb.side==='o')?'W':'L'})();
     const ml=bb.k==='ml'?(bb.side==='h'?od.hml:od.aml):-110;bet={lab:bb.lab,k:bb.k,edge:bb.edge,gap:bb.gap,res,u:res==='W'?(ml>0?ml/100:100/-ml):res==='L'?-1:0}}
-  return{date:d,id:g.id,m:`${g.a.loc} @ ${g.h.loc}`,pr,a1,a2,bet,res:pr.pick?grade(pr.pick,a1,a2):null,ou1:ouG(pr.t1,ln.l1,a1),ou2:ouG(pr.t2,ln.l2,a2)};
+  return{date:d,id:g.id,m:`${g.a.loc} @ ${g.h.loc}`,pr,a1,a2,ts:{a1:g.a.ls[0],a2:g.a.ls[1],h1:g.h.ls[0],h2:g.h.ls[1]},bet,res:pr.pick?grade(pr.pick,a1,a2):null,ou1:ouG(pr.t1,ln.l1,a1),ou2:ouG(pr.t2,ln.l2,a2)};
 }
 const tally=arr=>{const w=arr.filter(x=>x==='W').length,l=arr.filter(x=>x==='L').length,p=arr.filter(x=>x==='P').length;return{w,l,p,pct:w+l?w/(w+l):null}};
 const recTr=(name,t)=>`<tr><td>${esc(name)}</td><td class="r">${t.w}-${t.l}${t.p?'-'+t.p:''}</td><td class="r">${pct(t.pct)}</td></tr>`;
 const recHead='<tr><th></th><th class="r">W-L</th><th class="r">Win %</th></tr>';
 let rSort={col:null,dir:-1};
 const RANK={W:2,P:1,L:0};
-const LOGCOLS=[['Date',r=>r.date],['Game',r=>r.m],['Proj 1H',r=>r.pr.t1,'r'],['Proj 2H',r=>r.pr.t2,'r'],['Actual 1H',r=>r.a1,'r'],['Actual 2H',r=>r.a2,'r'],['Pick',r=>r.pr.pick?r.pr.conf:null],['Heat',r=>r.pr.t1-r.pr.t2],['Result',r=>r.res?RANK[r.res]:null],['Best bet',r=>r.bet?RANK[r.bet.res]:null],['1H − 2H',r=>r.pr.t1-r.pr.t2,'r'],['Pts off line',r=>r.bet&&r.bet.gap!=null?r.bet.gap:null,'r']];
+const LOGCOLS=[['Date',r=>r.date],['Game',r=>r.m],['Proj 1H',r=>r.pr.t1,'r'],['Proj 2H',r=>r.pr.t2,'r'],['Actual 1H',r=>r.a1,'r'],['Actual 2H',r=>r.a2,'r'],['Away 1H / 2H',r=>r.ts?.a1,'r'],['Home 1H / 2H',r=>r.ts?.h1,'r'],['Pick',r=>r.pr.pick?r.pr.conf:null],['Heat',r=>r.pr.t1-r.pr.t2],['Result',r=>r.res?RANK[r.res]:null],['Best bet',r=>r.bet?RANK[r.bet.res]:null],['1H − 2H',r=>r.pr.t1-r.pr.t2,'r'],['Pts off line',r=>r.bet&&r.bet.gap!=null?r.bet.gap:null,'r']];
 function renderR(){
   const hf=$('rHeatF').value,RR=hf?rRows.filter(r=>r.pr.heat[0]===hf):rRows;
   const picks=RR.filter(r=>r.res),t=tally(picks.map(r=>r.res));
@@ -417,7 +417,7 @@ function renderR(){
   const f=$('rFilter').value,log=RR.filter(r=>!f||r.res===f);
   if(rSort.col!=null){const g=LOGCOLS[rSort.col][1];log.sort((a,b)=>{const x=g(a),y=g(b);const c=(x==null)-(y==null)||(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));return x==null||y==null?c:c*rSort.dir})}
   const shown=showAll?log:log.slice(0,100);
-  $('rLog').innerHTML='<tr>'+LOGCOLS.map((c,i)=>`<th data-col="${i}" class="${c[2]||''}" style="cursor:pointer;user-select:none">${c[0]}${rSort.col===i?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+shown.map(r=>`<tr><td>${r.date.slice(5)}</td><td>${esc(r.m)}</td><td class="r">${f1(r.pr.t1)}</td><td class="r">${f1(r.pr.t2)}</td><td class="r">${r.a1}</td><td class="r">${r.a2}</td><td>${r.pr.pick?r.pr.pick+' ('+pct(r.pr.conf)+')':'none'}</td><td>${r.pr.heat[0]}</td><td class="big ${r.res||''}">${r.res||''}</td><td>${r.bet?esc(r.bet.lab)+' <b class="'+r.bet.res+'">'+r.bet.res+'</b>':''}</td><td class="r">${(r.pr.t1-r.pr.t2>0?'+':'')+f1(r.pr.t1-r.pr.t2)}</td><td class="r">${r.bet&&r.bet.gap!=null?f1(r.bet.gap):''}</td></tr>`).join('');
+  $('rLog').innerHTML='<tr>'+LOGCOLS.map((c,i)=>`<th data-col="${i}" class="${c[2]||''}" style="cursor:pointer;user-select:none">${c[0]}${rSort.col===i?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+shown.map(r=>`<tr><td>${r.date.slice(5)}</td><td>${esc(r.m)}</td><td class="r">${f1(r.pr.t1)}</td><td class="r">${f1(r.pr.t2)}</td><td class="r">${r.a1}</td><td class="r">${r.a2}</td><td class="r">${r.ts?r.ts.a1+' / '+r.ts.a2:''}</td><td class="r">${r.ts?r.ts.h1+' / '+r.ts.h2:''}</td><td>${r.pr.pick?r.pr.pick+' ('+pct(r.pr.conf)+')':'none'}</td><td>${r.pr.heat[0]}</td><td class="big ${r.res||''}">${r.res||''}</td><td>${r.bet?esc(r.bet.lab)+' <b class="'+r.bet.res+'">'+r.bet.res+'</b>':''}</td><td class="r">${(r.pr.t1-r.pr.t2>0?'+':'')+f1(r.pr.t1-r.pr.t2)}</td><td class="r">${r.bet&&r.bet.gap!=null?f1(r.bet.gap):''}</td></tr>`).join('');
   $('rMore').hidden=showAll||log.length<=100;
   drawChart(RR);
 }
