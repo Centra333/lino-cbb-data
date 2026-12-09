@@ -334,7 +334,7 @@ function gameRow(g){
    </div>
    <div class="pick"><div class="big">${pr.pick?`Pick: ${pr.pick} scores more`:'No pick (gap too small)'}</div>
     <div class="st">P(2H &gt; 1H) ${pct(pr.p)}</div>${l5Box(hn,an)}${res}
-    <div class="lines"><input inputmode="decimal" placeholder="1H line" data-l="l1" value="${esc(ln.l1??'')}" aria-label="1st half line"><input inputmode="decimal" placeholder="2H line" data-l="l2" value="${esc(ln.l2??'')}" aria-label="2nd half line"></div></div>${betBox(bets(pr))}${trendBox(an,hn,pr.pick)}${effBox(an,hn)}</div>`;
+    <div class="lines"><input inputmode="decimal" placeholder="1H line" data-l="l1" value="${esc(ln.l1??'')}" aria-label="1st half line"><input inputmode="decimal" placeholder="2H line" data-l="l2" value="${esc(ln.l2??'')}" aria-label="2nd half line"></div></div>${betBox(bets(pr))}${trendBox(an,hn,pr.pick)}</div>`;
 }
 function gP(g){const hn=trName(g.h),an=trName(g.a);if(!hn||!an)return null;const pr=project(hn,an,g.neutral);return pr?pr.p:null}
 function bbP(g){const hn=trName(g.h),an=trName(g.a);if(!hn||!an)return null;const pr=project(hn,an,g.neutral);return pr&&bets(pr).best?pr.p:null}
