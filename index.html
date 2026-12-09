@@ -365,14 +365,14 @@ $('pList').addEventListener('change',e=>{const i=e.target.closest('input[data-l]
 
 /* ---------- record tab ---------- */
 function grade(pick,a1,a2){if(a1===a2)return'P';return(pick==='2H')===(a2>a1)?'W':'L'}
-let rRows=[],showAll=false;
+let rRows=[],showAll=false,rTok=0;
 async function loadR(){
   const start=$('rStart').value,end=$('rEnd').value;if(!start||!end||start>end)return;
-  ls.set('rStart',start);rRows=[];const days=[];for(let d=start;d<=end;d=addDay(d,1))days.push(d);
+  ls.set('rStart',start);const tok=++rTok,rows=[];rRows=[];const days=[];for(let d=start;d<=end;d=addDay(d,1))days.push(d);
   let done=0,fail=0;
-  const one=async d=>{try{const evs=await fetchDay(d,d<addDay(today,-1));for(const g of evs){if(g.state!=='post')continue;const r=gradeGame(g,d);if(r)rRows.push(r)}}catch(e){fail++}done++;$('rStatus').textContent=`Checking results: ${done} of ${days.length} days…`};
-  for(let i=0;i<days.length;i+=6)await Promise.all(days.slice(i,i+6).map(one));
-  rRows.sort((a,b)=>b.date.localeCompare(a.date));
+  const one=async d=>{try{const evs=await fetchDay(d,d<addDay(today,-1));for(const g of evs){if(g.state!=='post')continue;const r=gradeGame(g,d);if(r)rows.push(r)}}catch(e){fail++}done++;if(tok!==rTok)return;$('rStatus').textContent=`Checking results: ${done} of ${days.length} days…`};
+  for(let i=0;i<days.length;i+=6){await Promise.all(days.slice(i,i+6).map(one));if(tok!==rTok)return}
+  rRows=rows;rRows.sort((a,b)=>b.date.localeCompare(a.date));
   $('rStatus').textContent=`${rRows.length} finished games with a projection, ${start} to ${end}, each graded with only the stats available before that game.${fail?` ${fail} days couldn't be loaded from ESPN here; open the downloadable version once to fill them in,.`:''}`;
   renderR();
 }
@@ -450,7 +450,7 @@ const SK=['wS','wH','wL','k','r','minEdge','sdM','sdT','sdH','betMin','cush'];
 function fillS(){for(const k of SK)$(k).value=S[k]}
 $('sSave').onclick=()=>{for(const k of SK){const v=parseFloat($(k).value);if(!isNaN(v))S[k]=v}ls.set('settings',S);rerun()};
 $('sReset').onclick=()=>{S={...DEF};ls.set('settings',S);fillS();rerun()};
-function rerun(){if(pGames.length)renderP();if(rRows.length)loadR()}
+function rerun(){if(pGames.length)renderP();if(rRows.length||rTok)loadR()}
 function renderMap(){
   const names=Object.keys(D.cur.teams).sort();
   const items=[...unmatched].filter(([id])=>!overrides[id]);const set=Object.entries(overrides);
