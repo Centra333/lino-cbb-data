@@ -134,7 +134,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 <section id="v-settings" hidden>
   <h2>How the projection works</h2>
   <p>For each half, a team's points are the average of its offense and the opponent's defense for that half, from your sheet. Home teams use their home splits and road teams their away splits; neutral-site games use season numbers. Each number blends season average, the home or away split and the last 3 games. Early in the season it leans on last season: last season counts as 5 games (pulled 40% toward the league average), so it fades as games pile up. Points are then turned into points per possession and multiplied by the possessions both teams' pace projects, so fast and slow teams are handled separately from good and bad ones. The chance that the 2H outscores the 1H comes from a formula fitted to 23,409 past D1 games, using the 2H − 1H gap and the projected margin (close games get late fouling). It is calibrated: a 74% call has won about 74% of the time. Strongest = 74% and up, Strong = 73 to 74%. Regulation only, no OT. The heat and over/under labels use the ranges from your sheet.</p>
-  <p><b>Best bet.</b> Only one bet is suggested: <b>Highest Scoring Half: 2nd Half</b>. The model's chance that the 2nd half outscores the 1st (regulation, OT not counted) sets the fair price: fair odds = −chance ÷ (1 − chance) × 100, so 72% is −257. "Look for" knocks your cushion (default 25 points) off that, so 72% means look for −230 or better. Bet it only at that price or better. Games where the model leans 1st half are a pass. The Record tab grades best bets as the 2H call, with units counted at the look-for price.</p>
+  <p><b>Best bet.</b> Only one bet is suggested: <b>Highest Scoring Half: 2nd Half</b>. The model's chance that the 2nd half outscores the 1st (regulation, OT not counted) sets the fair price: fair odds = −chance ÷ (1 − chance) × 100, so 72% is −257. "Look for" knocks your cushion (default 25 points) off that, so 72% means look for −230 or better. Bet it only at that price or better. It is only suggested when the model's chance is 74% or higher (Strongest tier; adjustable in settings); everything else is a pass. The Record tab grades best bets as the 2H call, with units counted at the look-for price.</p>
   <div class="set">
     <label>Season weight<input type="number" step="0.05" min="0" id="wS"></label>
     <label>Home/away split weight<input type="number" step="0.05" min="0" id="wH"></label>
@@ -167,10 +167,10 @@ let TRENDS={"2026-12-06":{"Vermont@Florida":{"url":"https://www.covers.com/sport
 let L5=BUILTIN.l5||{};let EFF=BUILTIN.eff||{};
 const DATA_URL='https://raw.githubusercontent.com/Centra333/lino-cbb-data/main/live.json';
 const API='https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=500&dates=';
-const DEF={wS:.5,wH:.3,wL:.2,wP:.15,k:5,r:.6,ca:.7727,cg:.02723,cm:-.01428,sd:11,minEdge:0,sdM:11,sdT:14,sdH:9,betEdge:3,maxGap:8,betMin:50,cush:25};
+const DEF={wS:.5,wH:.3,wL:.2,wP:.15,k:5,r:.6,ca:.7727,cg:.02723,cm:-.01428,sd:11,minEdge:0,sdM:11,sdT:14,sdH:9,betEdge:3,maxGap:8,betMin:74,cush:25};
 const SEASON_START='2026-11-03';
 const ls={get(k,d){try{const v=localStorage.getItem('lino.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lino.'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('lino.'+k)}catch(e){}}};
-let S={...DEF,...ls.get('settings',{})};
+let S={...DEF,...ls.get('settings',{})};if(S.betMin==null||S.betMin===50)S.betMin=74;
 let D=ls.get('data',null)||BUILTIN;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
