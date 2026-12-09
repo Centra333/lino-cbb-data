@@ -326,16 +326,17 @@ function gameRow(g){
     <div class="st">P(2H &gt; 1H) ${pct(pr.p)}</div>${l5Box(hn,an)}${res}
     <div class="lines"><input inputmode="decimal" placeholder="1H line" data-l="l1" value="${esc(ln.l1??'')}" aria-label="1st half line"><input inputmode="decimal" placeholder="2H line" data-l="l2" value="${esc(ln.l2??'')}" aria-label="2nd half line"></div></div>${betBox(bets(pr))}${trendBox(an,hn,pr.pick)}${effBox(an,hn)}</div>`;
 }
+function gP(g){const hn=trName(g.h),an=trName(g.a);if(!hn||!an)return null;const pr=project(hn,an,g.neutral);return pr?pr.p:null}
 function bbP(g){const hn=trName(g.h),an=trName(g.a);if(!hn||!an)return null;const pr=project(hn,an,g.neutral);return pr&&bets(pr).best?pr.p:null}
 function renderP(){
   const q=norm($('pFind').value),show=$('pShow').value;
   let gs=pGames.slice().sort((x,y)=>(x.state==='in'?0:1)-(y.state==='in'?0:1)||x.date.localeCompare(y.date));
   if(q)gs=gs.filter(g=>norm(g.h.loc+' '+g.a.loc+' '+g.h.short+' '+g.a.short).includes(q));
   if(show==='live')gs=gs.filter(g=>g.state==='in');
-  const rows=gs.map(g=>[g,gameRow(g),bbP(g)]);
+  const rows=gs.map(g=>[g,gameRow(g),bbP(g),gP(g)]);
   let out=show==='proj'||show==='best'?rows.filter(r=>!r[1].includes('nodata')):rows;
   const best=out.filter(r=>r[2]!=null).sort((x,y)=>y[2]-x[2]),rest=out.filter(r=>r[2]==null);
-  rest.sort((x,y)=>(x[1].includes('nodata')?1:0)-(y[1].includes('nodata')?1:0));
+  rest.sort((x,y)=>(x[3]==null?1:0)-(y[3]==null?1:0)||(y[3]??0)-(x[3]??0));
   const hd=s=>`<h2 style="margin:6px 0 0">${s}</h2>`;
   $('pList').innerHTML=(best.length?hd(`Best Bets (${S.betMin}%+) · ${best.length}`)+best.map(r=>r[1]).join(''):show==='best'?'<p class="msg">No Best Bets on this date.</p>':'')+
     (show!=='best'&&rest.length?(best.length?hd('Other games'):'')+rest.map(r=>r[1]).join(''):'')||'<p class="msg">No games match.</p>';
