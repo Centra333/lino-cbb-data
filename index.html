@@ -120,7 +120,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
   </div>
   <div class="cols">
     <div><h2>Best bets by heat (1H − 2H)</h2><div class="scroll"><table id="rEdge"></table></div></div>
-    <div><h2>Best bets by points off the line</h2><div class="scroll"><table id="rGap"></table></div></div>
+    <div><h2>Best bets by model chance</h2><div class="scroll"><table id="rGap"></table></div></div>
   </div>
   <div class="cols">
     <div><h2>Half totals vs your lines</h2><div class="scroll"><table id="rLines"></table></div></div>
@@ -134,7 +134,7 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 <section id="v-settings" hidden>
   <h2>How the projection works</h2>
   <p>For each half, a team's points are the average of its offense and the opponent's defense for that half, from your sheet. Home teams use their home splits and road teams their away splits; neutral-site games use season numbers. Each number blends season average, the home or away split and the last 3 games. Early in the season it leans on last season: last season counts as 5 games (pulled 40% toward the league average), so it fades as games pile up. Points are then turned into points per possession and multiplied by the possessions both teams' pace projects, so fast and slow teams are handled separately from good and bad ones. The chance that the 2H outscores the 1H comes from a formula fitted to 23,409 past D1 games, using the 2H − 1H gap and the projected margin (close games get late fouling). It is calibrated: a 74% call has won about 74% of the time. Strongest = 74% and up, Strong = 73 to 74%. Regulation only, no OT. The heat and over/under labels use the ranges from your sheet.</p>
-  <p><b>Best bet.</b> Full-game score = 1H + 2H projections. Against the posted spread, total and moneylines (ESPN odds in the browser version, Covers lines added by the daily update, or the 1H/2H lines you type), each side's chance is estimated with a normal curve using the spreads below. Edge = that chance minus the break-even (52.4% at -110, or the no-vig moneyline price). The biggest edge above your minimum is the best bet; otherwise it's a pass. Matching Covers ROI trends are listed as a check, not added to the math. Bets where the model is far off the market (often big mismatches, since your stats aren't adjusted for opponent strength) are skipped.</p>
+  <p><b>Best bet.</b> Only one bet is suggested: <b>Highest Scoring Half: 2nd Half</b>. The model's chance that the 2nd half outscores the 1st (regulation, OT not counted) sets the fair price: fair odds = −chance ÷ (1 − chance) × 100, so 72% is −257. "Look for" knocks your cushion (default 25 points) off that, so 72% means look for −230 or better. Bet it only at that price or better. Games where the model leans 1st half are a pass. The Record tab grades best bets as the 2H call, with units counted at the look-for price.</p>
   <div class="set">
     <label>Season weight<input type="number" step="0.05" min="0" id="wS"></label>
     <label>Home/away split weight<input type="number" step="0.05" min="0" id="wH"></label>
@@ -145,8 +145,8 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
     <label>Full-game margin spread (pts)<input type="number" step="0.5" min="3" id="sdM"></label>
     <label>Full-game total spread (pts)<input type="number" step="0.5" min="3" id="sdT"></label>
     <label>Half total spread (pts)<input type="number" step="0.5" min="3" id="sdH"></label>
-    <label>Bet only with edge of at least (%)<input type="number" step="0.5" min="0" id="betEdge"></label>
-    <label>Skip when model is this far off the line (pts)<input type="number" step="0.5" min="1" id="maxGap"></label>
+    <label>Best bet only when 2H chance is at least (%)<input type="number" step="0.5" min="50" max="99" id="betMin"></label>
+    <label>"Look for" cushion off fair odds (odds points)<input type="number" step="5" min="0" id="cush"></label>
   </div>
   <button class="pri" id="sSave">Save settings</button> <button id="sReset">Back to defaults</button>
   <h2 style="margin-top:28px">Update the team stats</h2>
@@ -167,7 +167,7 @@ let TRENDS={"2026-12-06":{"Vermont@Florida":{"url":"https://www.covers.com/sport
 let L5=BUILTIN.l5||{};let EFF=BUILTIN.eff||{};
 const DATA_URL='https://raw.githubusercontent.com/Centra333/lino-cbb-data/main/live.json';
 const API='https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=500&dates=';
-const DEF={wS:.5,wH:.3,wL:.2,wP:.15,k:5,r:.6,ca:.7727,cg:.02723,cm:-.01428,sd:11,minEdge:0,sdM:11,sdT:14,sdH:9,betEdge:3,maxGap:8};
+const DEF={wS:.5,wH:.3,wL:.2,wP:.15,k:5,r:.6,ca:.7727,cg:.02723,cm:-.01428,sd:11,minEdge:0,sdM:11,sdT:14,sdH:9,betEdge:3,maxGap:8,betMin:50,cush:25};
 const SEASON_START='2026-11-03';
 const ls={get(k,d){try{const v=localStorage.getItem('lino.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lino.'+k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem('lino.'+k)}catch(e){}}};
 let S={...DEF,...ls.get('settings',{})};
@@ -271,30 +271,18 @@ const lines=ls.get('lines',{});
 const sc=(g,t)=>{if(g.state==='pre')return'';const ot=t.ls.slice(2).reduce((x,y)=>x+y,0);return`<span class="sc"><i>${t.ls[0]??'–'}</i><i>${t.ls[1]??'–'}</i>${g.a.ls.length>2?`<i>${ot}</i>`:''}<b>${t.score}</b></span>`};
 const ip=x=>x==null?null:x<0?-x/(-x+100):100/(x+100);
 const amer=x=>x==null?'':(x>0?'+':'')+x;
-function bets(pr,od,ln,hn,an,t){
-  const out=[],BE=.524;
-  const H=pr.h1+pr.h2,A=pr.a1+pr.a2,M=H-A,TT=pr.t1+pr.t2;
-  const tr=(re,side)=>t?t.t.filter(x=>(!side||x[2]===side)&&re.test(x[1])).length:0;
-  if(od){
-    if(od.hs!=null){const e=M+od.hs,pH=Phi(e/S.sdM),home=pH>=.5,p=home?pH:1-pH;
-      out.push({k:'spread',lab:home?`${hn} ${od.hs>0?'+':''}${od.hs}`:`${an} ${-od.hs>0?'+':''}${-od.hs}`,p,edge:p-BE,side:home?'h':'a',line:od.hs,gap:Math.abs(e),why:`model margin ${M>=0?hn:an} by ${f1(Math.abs(M))}`,tr:tr(/^Spread covered/,home?'h':'a')})}
-    if(od.tot!=null){const pO=Phi((TT-od.tot)/S.sdT),ov=pO>=.5,p=ov?pO:1-pO;
-      out.push({k:'total',lab:`${ov?'Over':'Under'} ${od.tot}`,p,edge:p-BE,side:ov?'o':'u',line:od.tot,gap:Math.abs(TT-od.tot),why:`model total ${f1(TT)}`,tr:tr(new RegExp('^Game Total '+(ov?'Over':'Under')))})}
-    if(od.hml!=null&&od.aml!=null){const qh=ip(od.hml),qa=ip(od.aml),nh=qh/(qh+qa),pH=Phi(M/S.sdM);
-      const cand=[{s:'h',p:pH,be:qh,lab:`${hn} ML ${amer(od.hml)}`},{s:'a',p:1-pH,be:qa,lab:`${an} ML ${amer(od.aml)}`}].sort((x,y)=>(y.p-y.be)-(x.p-x.be))[0];
-      out.push({k:'ml',lab:cand.lab,p:cand.p,edge:cand.p-cand.be,side:cand.s,gap:od.hs!=null?Math.abs(M+od.hs):0,why:`model win ${pct(cand.p)} vs ${pct(cand.s==='h'?nh:1-nh)} no-vig`,tr:tr(/^Moneyline/,cand.s)})}
-  }
-  for(const [k,proj,l] of [['1H',pr.t1,ln.l1],['2H',pr.t2,ln.l2]])if(l!=null&&l!==''){const pO=Phi((proj-l)/S.sdH),ov=pO>=.5,p=ov?pO:1-pO;
-    out.push({k:k.toLowerCase(),lab:`${k} ${ov?'Over':'Under'} ${l}`,p,edge:p-BE,side:ov?'o':'u',line:+l,gap:Math.abs(proj-l)*2,why:`model ${k} ${f1(proj)}`,tr:tr(new RegExp('^'+k+' Game Total '+(ov?'Over':'Under')))})}
-  out.sort((x,y)=>y.edge-x.edge);
-  for(const x of out)x.skip=x.gap>S.maxGap;
-  const best=out.find(x=>!x.skip&&x.edge*100>=S.betEdge)||null;
-  return{all:out,best};
+const fairOdds=p=>p>=.5?-Math.round(p/(1-p)*100):Math.round((1-p)/p*100);
+function lookFor(p){const f=fairOdds(p);return f<0?Math.min(-100,-Math.round((-f-S.cush)/5)*5):f}
+function bets(pr){
+  /* Best bet = "Highest Scoring Half: 2nd Half" only (Hector, Dec 9). Break-even price from the model's chance, plus a cushion. */
+  const p=pr.p,x={k:'2h',lab:'2nd Half (highest scoring half)',p,fair:fairOdds(p),look:lookFor(p)};
+  const best=p>=.5&&p*100>=S.betMin?x:null;
+  return{all:[x],best};
 }
-function betBox(b,od){
-  if(!b.all.length)return `<div class="bets"><span class="big P">Best bet: none yet</span> <span class="st">No lines posted for this game. Type 1H/2H lines, or check back once odds are out.</span></div>`;
-  const row=x=>`<li${x===b.best?' class="hit"':''}><b>${esc(x.lab)}</b> · ${esc(x.why)} · win ${pct(x.p)} · edge ${x.edge>=0?'+':''}${(x.edge*100).toFixed(1)}%${x.tr?` · ${x.tr} ROI trend${x.tr>1?'s':''} agree`:''}${x.skip?' · <i>skipped: model is '+f1(x.k==='1h'||x.k==='2h'?x.gap/2:x.gap)+' pts off the market</i>':''}</li>`;
-  return `<div class="bets"><span class="big ${b.best?'W':'P'}">${b.best?'Best bet: '+esc(b.best.lab):'Pass'}</span>${od?` <span class="st">lines: ${esc(od.src)}</span>`:''}<ul>${b.all.map(row).join('')}</ul></div>`;
+function betBox(b){
+  const x=b.all[0];
+  if(!b.best)return `<div class="bets"><span class="big P">Pass</span> <span class="st">${x.p<.5?`Model leans 1st half (2H chance ${pct(x.p)}), so no 2nd-half bet.`:`2H chance ${pct(x.p)} is under your ${S.betMin}% minimum.`}</span></div>`;
+  return `<div class="bets"><span class="big W">Best bet: ${esc(x.lab)}</span><ul><li class="hit">Model chance ${pct(x.p)} · fair odds <b>${amer(x.fair)}</b> · <b>look for ${amer(x.look)} or better</b> (anything worse than ${amer(x.fair)} loses money long term)</li></ul></div>`;
 }
 function effTier(w,l){const p=w+l?w/(w+l):null;return p==null?['–','neu']:p>=.75?['Elite','hot']:p>=.6?['Good','warm']:p>=.4?['Middle','neu']:['Losing','cold']}
 function effBox(an,hn){const A=EFF[an],H=EFF[hn];if(!A&&!H)return '';
@@ -336,7 +324,7 @@ function gameRow(g){
    </div>
    <div class="pick"><div class="big">${pr.pick?`Pick: ${pr.pick} scores more`:'No pick (gap too small)'}</div>
     <div class="st">P(2H &gt; 1H) ${pct(pr.p)}</div>${l5Box(hn,an)}${res}
-    <div class="lines"><input inputmode="decimal" placeholder="1H line" data-l="l1" value="${esc(ln.l1??'')}" aria-label="1st half line"><input inputmode="decimal" placeholder="2H line" data-l="l2" value="${esc(ln.l2??'')}" aria-label="2nd half line"></div></div>${betBox(bets(pr,g.odds||TRENDS[$('pDate').value]?.[an+'@'+hn]?.line||null,ln,hn,an,TRENDS[$('pDate').value]?.[an+'@'+hn]),g.odds||TRENDS[$('pDate').value]?.[an+'@'+hn]?.line)}${trendBox(an,hn,pr.pick)}${effBox(an,hn)}</div>`;
+    <div class="lines"><input inputmode="decimal" placeholder="1H line" data-l="l1" value="${esc(ln.l1??'')}" aria-label="1st half line"><input inputmode="decimal" placeholder="2H line" data-l="l2" value="${esc(ln.l2??'')}" aria-label="2nd half line"></div></div>${betBox(bets(pr))}${trendBox(an,hn,pr.pick)}${effBox(an,hn)}</div>`;
 }
 function renderP(){
   const q=norm($('pFind').value),show=$('pShow').value;
@@ -380,10 +368,8 @@ function gradeGame(g,d){
   const a1=g.h.ls[0]+g.a.ls[0],a2=g.h.ls[1]+g.a.ls[1];
   const ln=lines[g.id]||{};
   const ouG=(proj,l,act)=>l==null?null:act===l?'P':(proj>l)===(act>l)?'W':'L';
-  const od=g.odds||TRENDS[d]?.[an+'@'+hn]?.line||null,bb=bets(pr,od,ln,hn,an,null).best;let bet=null;
-  if(bb){const fh=g.h.score,fa=g.a.score,ft=fh+fa;
-    const res=bb.k==='spread'?(()=>{const x=(fh-fa+bb.line)*(bb.side==='h'?1:-1);return x>0?'W':x<0?'L':'P'})():bb.k==='total'?(ft===bb.line?'P':(ft>bb.line)===(bb.side==='o')?'W':'L'):bb.k==='ml'?(((fh>fa)===(bb.side==='h'))?'W':'L'):(()=>{const act=bb.k==='1h'?a1:a2;return act===bb.line?'P':(act>bb.line)===(bb.side==='o')?'W':'L'})();
-    const ml=bb.k==='ml'?(bb.side==='h'?od.hml:od.aml):-110;bet={lab:bb.lab,k:bb.k,edge:bb.edge,gap:bb.gap,res,u:res==='W'?(ml>0?ml/100:100/-ml):res==='L'?-1:0}}
+  const bb=bets(pr).best;let bet=null;
+  if(bb){const res=grade('2H',a1,a2);bet={lab:'2nd Half',k:'2h',p:bb.p,look:bb.look,res,u:res==='W'?100/-bb.look:res==='L'?-1:0}}
   return{date:d,id:g.id,m:`${g.a.loc} @ ${g.h.loc}`,pr,a1,a2,ts:{an:g.a.loc,hn:g.h.loc,a1:g.a.ls[0],a2:g.a.ls[1],h1:g.h.ls[0],h2:g.h.ls[1]},bet,res:pr.pick?grade(pr.pick,a1,a2):null,ou1:ouG(pr.t1,ln.l1,a1),ou2:ouG(pr.t2,ln.l2,a2)};
 }
 const tally=arr=>{const w=arr.filter(x=>x==='W').length,l=arr.filter(x=>x==='L').length,p=arr.filter(x=>x==='P').length;return{w,l,p,pct:w+l?w/(w+l):null}};
@@ -391,7 +377,7 @@ const recTr=(name,t)=>`<tr><td>${esc(name)}</td><td class="r">${t.w}-${t.l}${t.p
 const recHead='<tr><th></th><th class="r">W-L</th><th class="r">Win %</th></tr>';
 let rSort={col:null,dir:-1};
 const RANK={W:2,P:1,L:0};
-const LOGCOLS=[['Date',r=>r.date],['Game',r=>r.m],['Proj 1H',r=>r.pr.t1,'r'],['Proj 2H',r=>r.pr.t2,'r'],['Actual 1H',r=>r.a1,'r'],['Actual 2H',r=>r.a2,'r'],['Pick',r=>r.pr.pick?r.pr.conf:null],['Heat',r=>r.pr.t1-r.pr.t2],['Result',r=>r.res?RANK[r.res]:null],['Best bet',r=>r.bet?RANK[r.bet.res]:null],['1H − 2H',r=>r.pr.t1-r.pr.t2,'r'],['Pts off line',r=>r.bet&&r.bet.gap!=null?r.bet.gap:null,'r']];
+const LOGCOLS=[['Date',r=>r.date],['Game',r=>r.m],['Proj 1H',r=>r.pr.t1,'r'],['Proj 2H',r=>r.pr.t2,'r'],['Actual 1H',r=>r.a1,'r'],['Actual 2H',r=>r.a2,'r'],['Pick',r=>r.pr.pick?r.pr.conf:null],['Heat',r=>r.pr.t1-r.pr.t2],['Result',r=>r.res?RANK[r.res]:null],['Best bet',r=>r.bet?RANK[r.bet.res]:null],['1H − 2H',r=>r.pr.t1-r.pr.t2,'r'],['Look for',r=>r.bet?r.bet.look:null,'r']];
 function renderR(){
   const hf=$('rHeatF').value,RR=hf?rRows.filter(r=>r.pr.heat[0]===hf):rRows;
   const picks=RR.filter(r=>r.res),t=tally(picks.map(r=>r.res));
@@ -407,14 +393,14 @@ function renderR(){
   $('rConf').innerHTML=recHead+grp(band,['Strongest (74% and up)','Strong (73 to 74%)','70 to 73%','Under 70%']).map(x=>recTr(...x)).join('');
   const o1=tally(RR.map(r=>r.ou1).filter(Boolean)),o2=tally(RR.map(r=>r.ou2).filter(Boolean));
   const bt=RR.filter(r=>r.bet),bT=tally(bt.map(r=>r.bet.res)),units=bt.reduce((s,r)=>s+r.bet.u,0);
-  $('rTally').innerHTML+=`<div class="tile"><small>Best bets</small><div class="num">${bT.w}-${bT.l}${bT.p?'-'+bT.p:''}</div><small>${pct(bT.pct)} · ${units>=0?'+':''}${units.toFixed(1)} units (1 unit a bet)</small></div>`;
+  $('rTally').innerHTML+=`<div class="tile"><small>Best bets</small><div class="num">${bT.w}-${bT.l}${bT.p?'-'+bT.p:''}</div><small>${pct(bT.pct)} · ${units>=0?'+':''}${units.toFixed(1)} units (1 unit a bet at the look-for price)</small></div>`;
   const bgrp=(keyf,order)=>order.map(k=>{const xs=bt.filter(r=>keyf(r.bet)===k);const tt=tally(xs.map(r=>r.bet.res));const u=xs.reduce((s,r)=>s+r.bet.u,0);return[k,tt,u]}).filter(x=>x[1].w+x[1].l+x[1].p);
   const bRow=([k,tt,u])=>`<tr><td>${esc(k)}</td><td class="r">${tt.w}-${tt.l}${tt.p?'-'+tt.p:''}</td><td class="r">${pct(tt.pct)}</td><td class="r">${u>=0?'+':''}${u.toFixed(1)}u</td></tr>`;
   const bHead='<tr><th></th><th class="r">W-L</th><th class="r">Win %</th><th class="r">Units</th></tr>';
   const eb=b=>b.edge==null?'?':b.edge<.05?'Under 5%':b.edge<.10?'5 to 10%':b.edge<.15?'10 to 15%':'15% and up';
   const gb=b=>b.gap==null?'?':b.gap<2?'Under 2 pts':b.gap<4?'2 to 4 pts':b.gap<6?'4 to 6 pts':'6 to 8 pts';
   $('rEdge').innerHTML=bHead+(()=>{const order=['Super Hot','Hot','Neutral','Cold','Super Cold'];return order.map(k=>{const xs=bt.filter(r=>r.pr.heat[0]===k);const tt=tally(xs.map(r=>r.bet.res));const u=xs.reduce((s,r)=>s+r.bet.u,0);return[k,tt,u]}).filter(x=>x[1].w+x[1].l+x[1].p)})().map(bRow).join('');
-  $('rGap').innerHTML=bHead+bgrp(gb,['Under 2 pts','2 to 4 pts','4 to 6 pts','6 to 8 pts']).map(bRow).join('')+'<tr><td colspan="4" class="note" style="white-space:normal">How far the model\'s score was from the betting line.</td></tr>';
+  $('rGap').innerHTML=bHead+bgrp(b=>b.p>=.74?'74% and up':b.p>=.73?'73 to 74%':b.p>=.70?'70 to 73%':'Under 70%',['74% and up','73 to 74%','70 to 73%','Under 70%']).map(bRow).join('');
   $('rLines').innerHTML=recHead+recTr('1st half over/under',o1)+recTr('2nd half over/under',o2)+`<tr><td colspan="3" class="note" style="white-space:normal">Graded only for games where you typed a line on the Projections tab.</td></tr>`;
   const mae=k=>RR.reduce((s,r)=>s+Math.abs(r[k==='1'?'a1':'a2']-r.pr['t'+k]),0)/Math.max(1,RR.length);
   const bias=k=>RR.reduce((s,r)=>s+(r[k==='1'?'a1':'a2']-r.pr['t'+k]),0)/Math.max(1,RR.length);
@@ -422,7 +408,7 @@ function renderR(){
   const f=$('rFilter').value,log=RR.filter(r=>!f||r.res===f);
   if(rSort.col!=null){const g=LOGCOLS[rSort.col][1];log.sort((a,b)=>{const x=g(a),y=g(b);const c=(x==null)-(y==null)||(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));return x==null||y==null?c:c*rSort.dir})}
   const shown=showAll?log:log.slice(0,100);
-  $('rLog').innerHTML='<tr>'+LOGCOLS.map((c,i)=>`<th data-col="${i}" class="${c[2]||''}" style="cursor:pointer;user-select:none">${c[0]}${rSort.col===i?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+shown.map(r=>`<tr><td>${r.date.slice(5)}</td><td>${esc(r.m)}${r.ts?`<div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.an)} 1H ${r.ts.a1} · 2H ${r.ts.a2}</div><div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.hn)} 1H ${r.ts.h1} · 2H ${r.ts.h2}</div>`:''}</td><td class="r">${f1(r.pr.t1)}</td><td class="r">${f1(r.pr.t2)}</td><td class="r">${r.a1}</td><td class="r">${r.a2}</td><td>${r.pr.pick?r.pr.pick+' ('+pct(r.pr.conf)+')':'none'}</td><td>${r.pr.heat[0]}</td><td class="big ${r.res||''}">${r.res||''}</td><td>${r.bet?esc(r.bet.lab)+' <b class="'+r.bet.res+'">'+r.bet.res+'</b>':''}</td><td class="r">${(r.pr.t1-r.pr.t2>0?'+':'')+f1(r.pr.t1-r.pr.t2)}</td><td class="r">${r.bet&&r.bet.gap!=null?f1(r.bet.gap):''}</td></tr>`).join('');
+  $('rLog').innerHTML='<tr>'+LOGCOLS.map((c,i)=>`<th data-col="${i}" class="${c[2]||''}" style="cursor:pointer;user-select:none">${c[0]}${rSort.col===i?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+shown.map(r=>`<tr><td>${r.date.slice(5)}</td><td>${esc(r.m)}${r.ts?`<div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.an)} 1H ${r.ts.a1} · 2H ${r.ts.a2}</div><div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.hn)} 1H ${r.ts.h1} · 2H ${r.ts.h2}</div>`:''}</td><td class="r">${f1(r.pr.t1)}</td><td class="r">${f1(r.pr.t2)}</td><td class="r">${r.a1}</td><td class="r">${r.a2}</td><td>${r.pr.pick?r.pr.pick+' ('+pct(r.pr.conf)+')':'none'}</td><td>${r.pr.heat[0]}</td><td class="big ${r.res||''}">${r.res||''}</td><td>${r.bet?esc(r.bet.lab)+' <b class="'+r.bet.res+'">'+r.bet.res+'</b>':''}</td><td class="r">${(r.pr.t1-r.pr.t2>0?'+':'')+f1(r.pr.t1-r.pr.t2)}</td><td class="r">${r.bet?amer(r.bet.look):''}</td></tr>`).join('');
   $('rMore').hidden=showAll||log.length<=100;
   drawChart(RR);
 }
@@ -443,7 +429,7 @@ function drawChart(rows=rRows){
 const chartRO=new ResizeObserver(drawChart);chartRO.observe($('rChart'));
 
 /* ---------- settings ---------- */
-const SK=['wS','wH','wL','k','r','minEdge','sdM','sdT','sdH','betEdge','maxGap'];
+const SK=['wS','wH','wL','k','r','minEdge','sdM','sdT','sdH','betMin','cush'];
 function fillS(){for(const k of SK)$(k).value=S[k]}
 $('sSave').onclick=()=>{for(const k of SK){const v=parseFloat($(k).value);if(!isNaN(v))S[k]=v}ls.set('settings',S);rerun()};
 $('sReset').onclick=()=>{S={...DEF};ls.set('settings',S);fillS();rerun()};
