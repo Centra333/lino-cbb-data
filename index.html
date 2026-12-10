@@ -53,6 +53,8 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .teams .t{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 .sc{display:flex;gap:6px;font-family:"Barlow Condensed";font-size:20px;font-variant-numeric:tabular-nums}.sc i,.sc b{font-style:normal;min-width:28px;text-align:right}.sc i{font-weight:600;color:var(--mut)}.t.hd .sc{font-size:13px;color:var(--mut)}.t.hd .sc b{font-weight:600}
 .st{font-size:13px;color:var(--mut)}.st.live{color:var(--loss);font-weight:600}
+.rx-b{display:block;margin-top:6px;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;cursor:pointer;white-space:nowrap}
+tr.rx>td{padding:8px 0!important;white-space:normal}tr.rx>td::before{content:none!important}.rx-card{text-align:start}
 .halves{display:grid;grid-template-columns:1fr auto 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .half{padding:8px 10px;text-align:center}
 .half small{display:block;font-size:13px;color:var(--mut)}
@@ -299,16 +301,16 @@ function effBox(an,hn){const A=EFF[an],H=EFF[hn];if(!A&&!H)return '';
   const row=(n,e)=>{if(!e)return `<tr><td>${esc(n)}</td><td colspan="4" class="st">No data yet</td></tr>`;const t=effTier(e[4],e[5]);return `<tr><td>${esc(n)}</td><td><span class="tag ${t[1]}">${t[0]}</span> ${e[4]}-${e[5]}</td><td class="r">${e[1].toFixed(1)}</td><td class="r">${e[2].toFixed(2)}</td><td class="r">${e[3].toFixed(2)}</td></tr>`};
   const s=(n,e)=>e?`${esc(n)} <b>${effTier(e[4],e[5])[0]}</b>`:esc(n);
   return `<details class="tr"><summary>Pace and efficiency: ${s(an,A)} · ${s(hn,H)}</summary><table style="margin:6px 0;font-size:14px"><tr><th>Team</th><th>Win % tier</th><th class="r">Possessions</th><th class="r">Pts / poss</th><th class="r">Allowed / poss</th></tr>${row(an,A)}${row(hn,H)}</table><p class="note">This season, per game. Elite 75%+ wins, Good 60–75%, Middle 40–60%, Losing under 40%. Pace barely differs between winners and losers (about 70 possessions); efficiency is what separates them. Shown for reference only: not used in the projection.</p></details>`}
-function trendBox(an,hn,pick){
-  const t=TRENDS[$('pDate').value]?.[an+'@'+hn];
-  if(!t||!t.t.length)return `<details class="tr"><summary>Covers ROI trends</summary><p class="note">${t?'Covers has no ROI trends posted for this game.':'No Covers ROI trends for this game yet. They are added by the daily 9 AM update.'}</p>${t&&/^https:\/\//.test(t.url)?`<a href="${esc(t.url)}" target="_blank" rel="noopener">Open on Covers</a>`:''}</details>`;
+function trendBox(an,hn,pick,d=$('pDate').value){
+  const t=TRENDS[d]?.[an+'@'+hn];
+  if(!t||!t.t.length)return `<details class="tr"><summary>Covers ROI trends</summary><p class="note">${t?'Covers has no ROI trends posted for this game.':(d<today?'No Covers ROI trends were saved for this game.':'No Covers ROI trends for this game yet. They are added by the daily 9 AM update.')}</p>${t&&/^https:\/\//.test(t.url)?`<a href="${esc(t.url)}" target="_blank" rel="noopener">Open on Covers</a>`:''}</details>`;
   const sup=pick==='1H'?t.o1:t.u1,ag=pick==='1H'?t.u1:t.o1;
   const v=!pick||sup===ag?['Mixed','P']:sup>ag?['Supports','W']:['Against','L'];
   const teams=[...new Set(t.t.map(x=>x[0]))];
   return `<details class="tr"><summary>Covers ROI trends: <b class="${v[1]}">${v[0]}</b> <span class="st">· 1H total trends: ${t.u1} under, ${t.o1} over</span></summary>${teams.map(tm=>`<div class="st" style="margin-top:6px;font-weight:600">${esc(tm)}</div><ul>${t.t.filter(x=>x[0]===tm).map(x=>`<li>${/1H Game Total/.test(x[1])?`<b>${esc(x[1])}</b>`:esc(x[1])}</li>`).join('')}</ul>`).join('')}<p class="note">A 2H-over-1H pick is helped by 1H total unders (low-scoring first halves) and hurt by 1H total overs. Positive-ROI trends only.</p>${/^https:\/\//.test(t.url)?`<a href="${esc(t.url)}" target="_blank" rel="noopener">Open on Covers</a>`:''}</details>`;
 }
 function l5(team,before){const L=(L5[team]||[]).filter(x=>x[0]<before).slice(-5);const w=L.reduce((s,x)=>s+x[1],0);return{w,l:L.length-w}}
-function l5Box(hn,an){const d=$('pDate').value,a=l5(an,d),h=l5(hn,d);if(!a.w&&!a.l&&!h.w&&!h.l)return '';
+function l5Box(hn,an,d=$('pDate').value){const a=l5(an,d),h=l5(hn,d);if(!a.w&&!a.l&&!h.w&&!h.l)return '';
   const w=a.w+h.w,l=a.l+h.l;return `<div class="st" title="Each team's last 5 games before this date where the 2nd half outscored the 1st (regulation only, OT not counted; tied halves left out)">Last 5, 2H &gt; 1H: ${esc(an)} ${a.w}-${a.l} · ${esc(hn)} ${h.w}-${h.l} · <b>Combined ${w}-${l}</b></div>`}
 function gameRow(g){
   const hn=trName(g.h),an=trName(g.a);
@@ -365,7 +367,7 @@ $('pList').addEventListener('change',e=>{const i=e.target.closest('input[data-l]
 
 /* ---------- record tab ---------- */
 function grade(pick,a1,a2){if(a1===a2)return'P';return(pick==='2H')===(a2>a1)?'W':'L'}
-let rRows=[],showAll=false,rTok=0;
+let rRows=[],showAll=false,rTok=0,rShown=[];
 async function loadR(){
   const start=$('rStart').value,end=$('rEnd').value;if(!start||!end||start>end)return;
   ls.set('rStart',start);const tok=++rTok,rows=[];rRows=[];const days=[];for(let d=start;d<=end;d=addDay(d,1))days.push(d);
@@ -387,7 +389,28 @@ function gradeGame(g,d){
   const ouG=(proj,l,act)=>l==null?null:act===l?'P':(proj>l)===(act>l)?'W':'L';
   const bb=bets(pr).best;let bet=null;
   if(bb){const res=grade('2H',a1,a2);bet={lab:'2nd Half',k:'2h',p:bb.p,look:bb.look,res,u:res==='W'?100/-bb.look:res==='L'?-1:0}}
-  return{date:d,id:g.id,m:`${g.a.loc} @ ${g.h.loc}`,pr,a1,a2,ts:{an:g.a.loc,hn:g.h.loc,a1:g.a.ls[0],a2:g.a.ls[1],h1:g.h.ls[0],h2:g.h.ls[1]},bet,res:pr.pick?grade(pr.pick,a1,a2):null,ou1:ouG(pr.t1,ln.l1,a1),ou2:ouG(pr.t2,ln.l2,a2)};
+  return{date:d,id:g.id,m:`${g.a.loc} @ ${g.h.loc}`,tn:{an,hn},asof:!!x,pr,a1,a2,ts:{an:g.a.loc,hn:g.h.loc,a1:g.a.ls[0],a2:g.a.ls[1],h1:g.h.ls[0],h2:g.h.ls[1]},bet,res:pr.pick?grade(pr.pick,a1,a2):null,ou1:ouG(pr.t1,ln.l1,a1),ou2:ouG(pr.t2,ln.l2,a2)};
+}
+function recCard(r){
+  const pr=r.pr,an=r.tn.an,hn=r.tn.hn,ts=r.ts;
+  const hv=(lab,t,pa,ph,act,aa,ah,tier)=>`<div class="half"><small>${lab}</small><div class="num">${f1(t)}</div><div class="act">${esc(an)} ${f1(pa)} · ${esc(hn)} ${f1(ph)}</div><div class="act">Actual ${act} <span class="st">(${esc(an)} ${aa} · ${esc(hn)} ${ah})</span></div><span class="tag ${tier[1]}">${tier[0]}</span></div>`;
+  const res=r.res?`<span class="big ${r.res}">${r.res==='W'?'Win':r.res==='L'?'Loss':'Push'}</span>`:'';
+  const bb=bets(pr),bres=r.bet?` <b class="${r.bet.res}">${r.bet.res==='W'?'Won':r.bet.res==='L'?'Lost':'Push'}</b> <span class="st">(${r.bet.u>=0?'+':''}${r.bet.u.toFixed(2)}u at ${amer(r.bet.look)})</span>`:'';
+  return `<div class="g rx-card">
+   <div class="teams"><div class="st">${esc(r.date)} · Final</div><div class="t"><span>${esc(ts.an)}</span><span class="sc">${ts.a1} · ${ts.a2}</span></div><div class="t"><span>@ ${esc(ts.hn)}</span><span class="sc">${ts.h1} · ${ts.h2}</span></div>
+    <div class="note">${r.asof?'Projection as of this date: built only from games played before it.':'Projection from current stats (newest games, before the archive catches up).'}</div></div>
+   <div class="halves">${hv('1st half total',pr.t1,pr.a1,pr.h1,r.a1,ts.a1,ts.h1,pr.tier1)}
+    <div class="edge"><small class="st">2H − 1H</small><div class="num">${pr.diff>0?'+':''}${f1(pr.diff)}</div><span class="tag ${pr.heat[1]}">${pr.heat[0]}</span><div class="act">Actual ${r.a2-r.a1>0?'+':''}${r.a2-r.a1}</div></div>
+    ${hv('2nd half total',pr.t2,pr.a2,pr.h2,r.a2,ts.a2,ts.h2,pr.tier2)}</div>
+   <div class="pick"><div class="big">${pr.pick?`Pick: ${pr.pick} scores more`:'No pick (gap too small)'}</div><div class="st">P(2H &gt; 1H) ${pct(pr.p)}</div>${l5Box(hn,an,r.date)}${res}</div>
+   ${betBox(bb).replace('</span>','</span>'+bres)}${trendBox(an,hn,pr.pick,r.date)}</div>`;
+}
+function toggleRx(bt){
+  const tr=bt.closest('tr'),nx=tr.nextElementSibling;
+  if(nx&&nx.classList.contains('rx')){nx.remove();bt.textContent='▸ Full projection';bt.setAttribute('aria-expanded','false');return}
+  const r=rShown[+bt.dataset.i];if(!r)return;
+  const x=document.createElement('tr');x.className='rx';x.innerHTML=`<td colspan="${LOGCOLS.length}" data-l="">${recCard(r)}</td>`;
+  tr.after(x);bt.textContent='▾ Hide projection';bt.setAttribute('aria-expanded','true');
 }
 const tally=arr=>{const w=arr.filter(x=>x==='W').length,l=arr.filter(x=>x==='L').length,p=arr.filter(x=>x==='P').length;return{w,l,p,pct:w+l?w/(w+l):null}};
 const recTr=(name,t)=>`<tr><td>${esc(name)}</td><td class="r">${t.w}-${t.l}${t.p?'-'+t.p:''}</td><td class="r">${pct(t.pct)}</td></tr>`;
@@ -424,8 +447,8 @@ function renderR(){
   $('rAcc').innerHTML=`<tr><th></th><th class="r">Avg miss</th><th class="r">Actual − proj</th></tr><tr><td>1st half total</td><td class="r">${f1(mae('1'))}</td><td class="r">${f1(bias('1'))}</td></tr><tr><td>2nd half total</td><td class="r">${f1(mae('2'))}</td><td class="r">${f1(bias('2'))}</td></tr><tr><td>2H − 1H gap spread</td><td class="r">${f1(sd)}</td><td></td></tr>`;
   const f=$('rFilter').value,log=RR.filter(r=>!f||r.res===f);
   if(rSort.col!=null){const g=LOGCOLS[rSort.col][1];log.sort((a,b)=>{const x=g(a),y=g(b);const c=(x==null)-(y==null)||(typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)));return x==null||y==null?c:c*rSort.dir})}
-  const shown=showAll?log:log.slice(0,100);
-  $('rLog').innerHTML='<tr>'+LOGCOLS.map((c,i)=>`<th data-col="${i}" class="${c[2]||''}" style="cursor:pointer;user-select:none">${c[0]}${rSort.col===i?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+shown.map(r=>`<tr><td>${r.date.slice(5)}</td><td>${esc(r.m)}${r.ts?`<div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.an)} 1H ${r.ts.a1} · 2H ${r.ts.a2}</div><div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.hn)} 1H ${r.ts.h1} · 2H ${r.ts.h2}</div>`:''}</td><td class="r">${f1(r.pr.t1)}</td><td class="r">${f1(r.pr.t2)}</td><td class="r">${r.a1}</td><td class="r">${r.a2}</td><td>${r.pr.pick?r.pr.pick+' ('+pct(r.pr.conf)+')':'none'}</td><td>${r.pr.heat[0]}</td><td class="big ${r.res||''}">${r.res||''}</td><td>${r.bet?esc(r.bet.lab)+' <b class="'+r.bet.res+'">'+r.bet.res+'</b>':''}</td><td class="r">${(r.pr.t1-r.pr.t2>0?'+':'')+f1(r.pr.t1-r.pr.t2)}</td><td class="r">${r.bet?amer(r.bet.look):''}</td></tr>`).join('');
+  const shown=showAll?log:log.slice(0,100);rShown=shown;
+  $('rLog').innerHTML='<tr>'+LOGCOLS.map((c,i)=>`<th data-col="${i}" class="${c[2]||''}" style="cursor:pointer;user-select:none">${c[0]}${rSort.col===i?(rSort.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+shown.map((r,i)=>`<tr data-i="${i}"><td>${r.date.slice(5)}</td><td>${esc(r.m)}<button class="rx-b" data-i="${i}" aria-expanded="false">▸ Full projection</button>${r.ts?`<div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.an)} 1H ${r.ts.a1} · 2H ${r.ts.a2}</div><div class="st" style="font-size:12px;white-space:nowrap">${esc(r.ts.hn)} 1H ${r.ts.h1} · 2H ${r.ts.h2}</div>`:''}</td><td class="r">${f1(r.pr.t1)}</td><td class="r">${f1(r.pr.t2)}</td><td class="r">${r.a1}</td><td class="r">${r.a2}</td><td>${r.pr.pick?r.pr.pick+' ('+pct(r.pr.conf)+')':'none'}</td><td>${r.pr.heat[0]}</td><td class="big ${r.res||''}">${r.res||''}</td><td>${r.bet?esc(r.bet.lab)+' <b class="'+r.bet.res+'">'+r.bet.res+'</b>':''}</td><td class="r">${(r.pr.t1-r.pr.t2>0?'+':'')+f1(r.pr.t1-r.pr.t2)}</td><td class="r">${r.bet?amer(r.bet.look):''}</td></tr>`).join('');
   $('rMore').hidden=showAll||log.length<=100;
   drawChart(RR);
 }
@@ -498,7 +521,7 @@ function route(){const v=views.includes(location.hash.slice(1))?location.hash.sl
 addEventListener('hashchange',route);
 $('pDate').value=today;$('rStart').value=ls.get('rStart',SEASON_START);$('rEnd').value=today;
 $('pLoad').onclick=loadP;$('pDate').onchange=loadP;$('pFind').oninput=renderP;$('pShow').onchange=renderP;
-$('rLoad').onclick=loadR;$('rFilter').onchange=renderR;$('rHeatF').onchange=renderR;$('rLog').onclick=e=>{const th=e.target.closest('th[data-col]');if(!th)return;const c=+th.dataset.col;rSort=rSort.col===c?{col:c,dir:-rSort.dir}:{col:c,dir:-1};renderR()};$('rMore').onclick=()=>{showAll=true;renderR()};
+$('rLoad').onclick=loadR;$('rFilter').onchange=renderR;$('rHeatF').onchange=renderR;$('rLog').onclick=e=>{const bt=e.target.closest('.rx-b');if(bt){toggleRx(bt);return}const th=e.target.closest('th[data-col]');if(!th)return;const c=+th.dataset.col;rSort=rSort.col===c?{col:c,dir:-rSort.dir}:{col:c,dir:-1};renderR()};$('rMore').onclick=()=>{showAll=true;renderR()};
 fillS();setInfo();route();loadP();
 (async()=>{if(!/^https:\/\//.test(DATA_URL))return;
   try{const r=await fetch(DATA_URL+(DATA_URL.includes('?')?'&':'?')+'v='+Date.now());if(!r.ok)throw 0;const j=await r.json();
