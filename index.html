@@ -348,7 +348,7 @@ function renderP(){
   const rows=gs.map(g=>[g,gameRow(g),bbP(g),gP(g)]);
   let out=show==='proj'||show==='best'?rows.filter(r=>!r[1].includes('nodata')):rows;
   const best=out.filter(r=>r[2]!=null).sort((x,y)=>y[2]-x[2]),rest=out.filter(r=>r[2]==null);
-  rest.sort((x,y)=>(x[3]==null?1:0)-(y[3]==null?1:0)||(y[3]??0)-(x[3]??0));
+  rest.sort((x,y)=>String(x[0].date).localeCompare(String(y[0].date))); /* Hector Dec 10: non-Best-Bet games by tip time, early to late */
   const hd=s=>`<h2 style="margin:6px 0 0">${s}</h2>`;
   $('pList').innerHTML=(best.length?hd(`Best Bets (${S.betMin}%+) · ${best.length}`)+best.map(r=>r[1]).join(''):show==='best'?'<p class="msg">No Best Bets on this date.</p>':'')+
     (show!=='best'&&rest.length?(best.length?hd('Other games'):'')+rest.map(r=>r[1]).join(''):'')||'<p class="msg">No games match.</p>';
