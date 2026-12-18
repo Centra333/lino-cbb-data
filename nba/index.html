@@ -63,6 +63,7 @@ tr.tm td{background:color-mix(in srgb,var(--ink) 6%,transparent);font:700 16px "
 .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .tile .num{font-size:clamp(34px,6vw,50px);line-height:1}
 .tile small{color:var(--mut);font-size:14px}
+.warn{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#fde8e8;color:#b42318;font-weight:600;font-size:12px;white-space:nowrap}
 #lTally{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}#lTally .tile{padding:10px}#lTally .num{font-size:26px}
 .rx-b{display:block;margin-top:4px;min-height:28px;font-size:13px;padding:2px 8px}
 .rx td{background:var(--card);white-space:normal}.rx .tile{position:sticky;left:0;max-width:calc(100vw - 48px)}
@@ -199,7 +200,7 @@ function showParlay(){const L=(D.alt||[]).filter(r=>ALTSEL.has(r.n+'|'+r.s+'|'+r
  $('parlay').innerHTML=`<b>Parlay, ${L.length} leg${L.length>1?'s':''}:</b> ${L.map(r=>esc(r.n)+' '+r.x+'+ '+SN[r.s]).join(' · ')}<br>Estimated chance all hit: <b>${(100*p).toFixed(1)}%</b> · fair odds <b>${amer(p)}</b> (take the parlay only if the book pays more than this; same-game legs are linked, so real odds differ) <button id="pClr" style="margin-left:8px">Clear</button>`;
  $('pClr').onclick=()=>{ALTSEL.clear();renderAlt($('fStat').value,$('fQ').value.trim().toLowerCase())}}
 const hrOf=(n,k,side)=>{const h=((IP[n]||{}).hr||{})[k];if(!h||!h[1])return null;const ov=side==='OVER';return{a:ov?h[0]:h[1]-h[0],n:h[1],b:ov?h[2]:h[3]-h[2],m:h[3]}};
-const hrLine=(n,k,s)=>{if(!s.side)return'';const h=hrOf(n,k,s.side);if(!h)return'';const pa=h.a/h.n;return `<div class="hr ${pa>=.74?'W':''}">Hit ${s.side==='OVER'?'over':'under'} ${s.line}: <b>${h.a}/${h.n}</b> this season (${Math.round(100*pa)}%) · <b>${h.b}/${h.m}</b> last 10</div>`};
+const hrLine=(n,k,s)=>{if(!s.side)return'';const h=hrOf(n,k,s.side);if(!h)return'';const pa=h.a/h.n;return `<div class="hr ${pa>=.74?'W':''}">Hit ${s.side==='OVER'?'over':'under'} ${s.line}: <b>${h.a}/${h.n}</b> this season (${Math.round(100*pa)}%) · <b>${h.b}/${h.m}</b> last 10${h.n>=10&&pa<.74?' <span class="warn">⚠ Hit rate under 74%</span>':''}</div>`};
 const roiList=t=>(INFO.roi&&INFO.roi[t])||[];
 function covers(p){const x=IP[p.name]||{covers:[]};const cv=x.covers||[];
  const rows=cv.map(c=>{const s=p.stats[c.stat];const m=s&&s.prob!=null&&s.line===c.line?`<b>${s.side==='OVER'?'O':'U'} ${s.prob.toFixed(0)}%</b>${s.side.toLowerCase()===c.side.toLowerCase()?' <span class="W">agrees</span>':' <span class="L">disagrees</span>'}`:'<span class="note">no model %</span>';
